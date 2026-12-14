@@ -819,17 +819,15 @@
 
 
 <h1 id="api-reference">API Reference<a class="headerlink" href="#api-reference" title="Permanent link">&para;</a></h1>
-<p><code>Task Exchange</code> is imported as <code>task_exchangeable_inference</code>. The public API:</p>
-<div class="language-python highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">task_exchangeable_inference</span>
-</code></pre></div>
+<p>The package is imported as <code>task_exchangeable_inference</code>. The top-level names are <code>ExchangeabilityKernel</code>, <code>ExchangeabilityModel</code>, <code>ExchangeableInference</code> and <code>TaskRepository</code>; <code>Task</code>, <code>BiasCorrector</code> and <code>ExchangeabilityDiagnostic</code> are imported from their modules.</p>
 <h3 id="exchangeabilitykernel"><code>ExchangeabilityKernel</code><a class="headerlink" href="#exchangeabilitykernel" title="Permanent link">&para;</a></h3>
-<p>Key methods: <code>fit()</code>, <code>pairwise_matrix()</code>, <code>score()</code>, <code>task_weights()</code></p>
+<p>Kernel Mean Matching weights for past samples. Methods: <code>fit()</code>, <code>pairwise_matrix()</code>, <code>score()</code>, <code>task_weights()</code>.</p>
 <h3 id="exchangeabilitymodel"><code>ExchangeabilityModel</code><a class="headerlink" href="#exchangeabilitymodel" title="Permanent link">&para;</a></h3>
-<p>Key methods: <code>is_exchangeable()</code>, <code>pairwise_exchangeability()</code></p>
+<p>A permutation test on the feature distributions. Methods: <code>is_exchangeable()</code>, <code>pairwise_exchangeability()</code>. <code>is_exchangeable</code> returns <code>True</code> when no significant difference is found.</p>
 <h3 id="exchangeableinference"><code>ExchangeableInference</code><a class="headerlink" href="#exchangeableinference" title="Permanent link">&para;</a></h3>
-<p>Key methods: <code>fit()</code>, <code>predict_interval()</code></p>
+<p>Methods: <code>fit(synthetic_X, synthetic_y, historic_tasks=None)</code>, <code>predict_interval(X_new, confidence=0.95)</code>.</p>
 <h3 id="taskrepository"><code>TaskRepository</code><a class="headerlink" href="#taskrepository" title="Permanent link">&para;</a></h3>
-<p>Key methods: <code>add_task()</code>, <code>get_tasks()</code>, <code>pool_features()</code>, <code>pool_targets()</code>, <code>sample_historic()</code></p>
+<p>Methods: <code>add_task()</code>, <code>get_tasks()</code>, <code>pool_features()</code>, <code>pool_targets()</code>, <code>sample_historic()</code>.</p>
 
 
 

@@ -753,17 +753,18 @@
 
 
 <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">&para;</a></h1>
-<p>Task Exchange is organized around a small set of modules that form a pipeline:</p>
+<p>Past tasks and one synthetic dataset go in. The kernel weights the past samples, a ridge regression is fitted to the weighted past data and the synthetic data, a bias correction is subtracted, and predictions get an interval.</p>
 <pre class="mermaid"><code>flowchart LR
-    A["Repository"]
-    B["Exchangeability test"]
-    C["Kernel"]
-    D["Inference"]
+    A["Repository of past tasks"]
+    C["Kernel Mean Matching weights"]
+    D["Weighted ridge fit"]
     E["Bias correction"]
-    A --&gt; B
-    B --&gt; C
+    F["Interval from residual quantile"]
+    A --&gt; C
     C --&gt; D
-    D --&gt; E</code></pre>
+    D --&gt; E
+    E --&gt; F</code></pre>
+<p><code>ExchangeabilityModel</code> (a permutation test on the features) and <code>ExchangeabilityDiagnostic</code> (a weighted feature-mismatch check) are separate from this path. The test is run by the command-line <code>test</code> and <code>demo</code> commands; the diagnostic's result is discarded inside <code>fit</code>.</p>
 <h2 id="modules">Modules<a class="headerlink" href="#modules" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -774,36 +775,36 @@
 </thead>
 <tbody>
 <tr>
-<td><code>bias_correction</code></td>
-<td>Martingale-based bias correction for synthetic estimators.</td>
-</tr>
-<tr>
-<td><code>cli</code></td>
-<td>Command-line interface for task_exchangeable_inference.</td>
-</tr>
-<tr>
-<td><code>diagnostics</code></td>
-<td>Runtime diagnostics for exchangeability assumptions.</td>
-</tr>
-<tr>
-<td><code>exchangeability</code></td>
-<td>Formal exchangeability model with de Finetti representation.</td>
-</tr>
-<tr>
 <td><code>inference</code></td>
-<td>Main inference engine for task-exchangeability with synthetic data.</td>
+<td><code>ExchangeableInference</code>: weights, fits, corrects, and returns <code>InferenceResult</code> intervals.</td>
 </tr>
 <tr>
 <td><code>kernel</code></td>
-<td>Exchangeability kernel via Kernel Mean Matching.</td>
+<td><code>ExchangeabilityKernel</code>: Kernel Mean Matching weights for past samples (<code>score</code>, <code>task_weights</code>).</td>
+</tr>
+<tr>
+<td><code>bias_correction</code></td>
+<td><code>BiasCorrector</code>: subtracts the mean weighted residual.</td>
+</tr>
+<tr>
+<td><code>exchangeability</code></td>
+<td><code>ExchangeabilityModel</code>: permutation test on the feature distributions; <code>pairwise_exchangeability</code> for several tasks.</td>
+</tr>
+<tr>
+<td><code>diagnostics</code></td>
+<td><code>ExchangeabilityDiagnostic</code>: weighted feature-mismatch check with warning and error thresholds.</td>
 </tr>
 <tr>
 <td><code>repository</code></td>
-<td>Task repository for storing and sampling historic tasks.</td>
+<td><code>Task</code> (an <code>X</code>, <code>y</code> pair) and <code>TaskRepository</code> (store and sample past tasks).</td>
+</tr>
+<tr>
+<td><code>cli</code></td>
+<td>Command-line interface (<code>run</code>, <code>test</code>, <code>demo</code>).</td>
 </tr>
 <tr>
 <td><code>utils</code></td>
-<td>Utility functions for task-exchangeability inference.</td>
+<td>RBF kernel, Kernel Mean Matching solver, conformal quantile, squared maximum mean discrepancy.</td>
 </tr>
 </tbody>
 </table>
