@@ -152,10 +152,11 @@ def conformal_quantiles(
     scores: np.ndarray,
     confidence: float = 0.95,
 ) -> float:
-    """Compute conformal prediction quantile under exchangeability.
+    """Compute the (1-alpha)(1 + 1/n) empirical quantile of the scores.
 
-    Under exchangeability, the (1-alpha)(1 + 1/n) quantile of conformity
-    scores gives valid marginal coverage.
+    This is the split-conformal quantile. It gives marginal coverage only
+    when the scores come from held-out data; the caller here passes
+    in-sample residuals.
 
     Parameters
     ----------

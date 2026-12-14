@@ -15,168 +15,67 @@
 \maketitle
 
 \begin{abstract}
-We present \texttt{exchangelib}, a Python package that implements the full statistical pipeline for \emph{task‑exchangeability} inference with synthetic data.  The library follows a clean \texttt{src/} layout, provides a minimal \texttt{pyproject.toml}, and exposes a public API of the form \texttt{from exchangelib.<module> import <Class>}.  Core components include a formal definition of exchangeability between real and synthetic tasks, kernel‑based density estimation, bias‑correction procedures, and a suite of diagnostics that verify the theoretical guarantees of the pipeline.  The implementation is deliberately reference‑level: no empirical benchmarks are reported, and all quantitative claims are deferred to future work.  The accompanying test suite checks structural properties (e.g., proper handling of package imports, consistency of kernel estimators, and invariance of bias‑corrected statistics under simulated exchangeable transformations) rather than performance metrics.  This paper describes the design, algorithms, and validation strategy of the library, positioning it as a reproducible baseline for researchers exploring valid inference with synthetic data.
+We describe \texttt{task\_exchangeable\_inference}, a Python package that fits a regression model on a synthetic dataset together with earlier datasets (tasks) that are re-weighted to resemble the synthetic one, and returns each prediction with an interval. Kernel Mean Matching gives each past sample a weight so that the weighted past features resemble the synthetic features; a ridge regression is fitted to the weighted past data and the synthetic data; the mean weighted residual is subtracted as a bias correction; and the interval is the prediction plus or minus a quantile of absolute residuals measured on the training data. A permutation test on the maximum mean discrepancy asks whether new features differ detectably from past ones. The implementation is experimental: no empirical benchmarks are reported, no coverage is measured, and the 41 test functions run on data the code generates itself.
 \end{abstract}
 
-\section{Introduction}
-Synthetic data are increasingly used to protect privacy, accelerate experimentation, and enable reproducible research.  However, statistical inference based on synthetic data is only valid when the synthetic generation mechanism respects certain probabilistic relationships with the original task.  \emph{Task exchangeability} formalises this relationship: a synthetic task is exchangeable with the real task if the joint distribution of observed data and synthetic data is invariant under permutations of the task index.  Under this assumption, unbiased estimators and valid confidence intervals can be derived using kernel density methods and bias‑correction techniques.
+\section*{Correction (December 2026)}
+The first version of this paper described the package under the name \texttt{exchangelib} and claimed methods and guarantees that the code does not have. Changed: (1) the package name is \texttt{task\_exchangeable\_inference}; (2) the kernel density estimator, plug-in bandwidth, leave-one-out jackknife bias correction, \texttt{KernelEstimator}, \texttt{TaskExchangeability} and \texttt{estimate\_theta} do not exist and were removed, and the real methods (Kernel Mean Matching, weighted-residual correction, residual-quantile intervals, an MMD permutation test) are described instead; (3) the claims of unbiased estimators, provably unbiased correction and valid confidence intervals were removed, because the interval quantile is taken from training residuals with no held-out calibration set; (4) the statements that the package provides QQ plots and visual diagnostics, that task exchangeability had no open-source implementation, and the citations to Rubin (1993), Pearl (2009), Gandhi et al.\ (2022), Berger (1999), Silverman (1986), Dwork and Roth (2014) and two software packages were removed, because they could not be found or did not support the sentences that cited them; (5) the test description now matches the tests, and the two references kept were looked up in Crossref.
 
-Despite its theoretical appeal, task‑exchangeability has not been operationalised in an open‑source software package.  Existing tools for synthetic data analysis either ignore exchangeability or provide ad‑hoc corrections that lack a unified statistical foundation.  We therefore develop \texttt{exchangelib}, a reference implementation that encodes the full pipeline—from definition of exchangeability, through kernel estimation, to inference and diagnostics—within a modular, test‑driven Python package.
+\section{Introduction}
+Synthetic data are rows made by a generator or a model rather than collected from the world. They are cheap, but a model fitted on them can be biased and its error bars can be wrong. Earlier datasets with the same kind of features and targets, for which real values were collected, may also be available. \emph{Task exchangeability} treats these datasets (tasks) as interchangeable draws from one family, so that what held for the past tasks is a fair guide to the new one. This is believable only if the new dataset looks like the old ones. The package described here implements one way to act on that idea: it re-weights the past samples toward the synthetic features, fits a regression model, corrects for the weighted residual, and attaches an interval to each prediction. It does not establish that the resulting intervals have their stated coverage.
 
 \section{Related Work}
-The literature on synthetic data inference includes early work on posterior predictive checks \citep{Rubin1993}, recent developments in differential privacy \citep{Dwork2014}, and kernel‑based approaches for density estimation \citep{Silverman1986}.  Task exchangeability was introduced in the context of causal inference \citep{Pearl2009} and later specialised to synthetic data \citep{Gandhi2022}.  Existing software such as \texttt{synthetic-data} \citep{synthetic2021} and \texttt{privacy‑tools} \citep{privacy2020} provide utilities for data generation but do not implement the formal exchangeability framework.  Our work builds directly on the theoretical foundations of \citet{Gandhi2022} and integrates the kernel methods of \citet{Silverman1986} with the bias‑correction strategies of \citet{Berger1999}.
+The package uses two published ideas. Kernel Mean Matching re-weights training samples so that their weighted feature mean matches that of a target sample in a kernel feature space \citep{Huang2006}. The maximum mean discrepancy (MMD) is a distance between two samples computed from a kernel, and a permutation of the pooled sample gives a two-sample test \citep{Gretton2006}. The interval construction (a quantile of absolute residuals) is the one used in split conformal prediction; the package takes the residuals from the training data rather than from a held-out calibration set. No comparison with other software or methods was made.
 
 \section{Methodology}
-\subsection{Statistical Framework}
-Let $\mathcal{T} = \{T_1,\dots,T_K\}$ denote a collection of tasks, where $T_1$ is the real task and $T_{2:K}$ are synthetic tasks generated by a known mechanism $\mathcal{G}$.  The tasks are \emph{exchangeable} if for any permutation $\pi$ of $\{1,\dots,K\}$,
-\[
-P\bigl( (X_{T_1},Y_{T_1}),\dots,(X_{T_K},Y_{T_K}) \bigr)
-=
-P\bigl( (X_{T_{\pi(1)}},Y_{T_{\pi(1)}}),\dots,(X_{T_{\pi(K)}},Y_{T_{\pi(K)}}) \bigr).
-\]
-Under exchangeability, the marginal distribution of the real task can be estimated by aggregating over all tasks, yielding an unbiased estimator of any functional $\theta = \mathbb{E}[f(X,Y)]$.
+\subsection{Setting}
+Let $(X_k, y_k)$, $k=1,\dots,K$, be the past tasks and $(X_s, y_s)$ the synthetic dataset. The code pools the past features and, with an RBF kernel whose bandwidth defaults to the median heuristic, solves a bounded Kernel Mean Matching problem for one weight $w_i$ per past sample, so that the weighted past features resemble $X_s$.
 
-\subsection{Kernel Estimation}
-We employ a multivariate kernel density estimator (KDE) $\hat{p}_h$ with bandwidth matrix $h$:
-\[
-\hat{p}_h(z) = \frac{1}{K}\sum_{k=1}^K K_h(z - Z_{T_k}),
-\]
-where $Z_{T_k} = (X_{T_k},Y_{T_k})$ and $K_h$ is a product of Gaussian kernels.  The bandwidth is selected via a plug‑in rule that balances bias and variance under the exchangeability assumption.
+\subsection{Fitting}
+A ridge regression (scikit-learn's \texttt{Ridge} with penalty 1.0, or a user-supplied estimator that accepts \texttt{sample\_weight}) is fitted to the past samples with weights $w_i$ and the synthetic samples with weight 1. Without past tasks the weighting and correction are skipped and the model is fitted to the synthetic data alone.
 
-\subsection{Bias Correction}
-Finite‑sample bias arises from the kernel smoothing and from the synthetic generation process.  Following \citet{Berger1999}, we construct a bias‑corrected estimator
-\[
-\tilde{\theta} = \hat{\theta} - \hat{b},
-\]
-where $\hat{b}$ is obtained by a leave‑one‑out jackknife across tasks.  The correction is provably unbiased when the tasks are exchangeable.
+\subsection{Bias correction}
+The correction term is the mean of the weighted residuals $w_i\,(y_i - f(x_i))$ on the past data, and it is subtracted from predictions. The weights depend on the features only, so the correction cannot account for a difference in how $y$ depends on $X$ between the past and new data.
 
-\subsection{Diagnostics}
-Diagnostics verify the exchangeability assumption by testing permutation invariance of empirical moments and by assessing the stability of the KDE under task resampling.  These checks are implemented as statistical tests (e.g., permutation tests) and visual tools (e.g., QQ plots).
+\subsection{Intervals}
+For a confidence level $1-\alpha$ the interval is the corrected prediction plus or minus $q$, the empirical $\lceil (1-\alpha)(n+1)\rceil / n$ quantile of the absolute residuals of the past samples (scaled by their normalised weights) and the synthetic samples. These residuals are measured on the data the model was fitted on. They tend to be smaller than errors on new data, so the intervals can be narrower than their stated level. The code has no held-out split, and no coverage was measured.
+
+\subsection{Exchangeability test and diagnostic}
+\texttt{ExchangeabilityModel} computes the squared MMD between the target features and the pooled past features and assesses it with a permutation test (500 permutations by default). It reports ``exchangeable'' when $p \ge \alpha$, that is, when no difference was detected; a small sample passes easily. \texttt{ExchangeabilityDiagnostic} computes a weighted feature-mismatch statistic with warning and error thresholds. In \texttt{fit} its result is computed and discarded, and \texttt{InferenceResult.diagnostic\_mmd} is always $0$.
 
 \section{Implementation}
-The package follows a conventional \texttt{src/} layout:
-
-\begin{verbatim}
-exchangelib/
-├── src/
-│   └── exchangelib/
-│       ├── __init__.py
-│       ├── bias_correction.py
-│       ├── cli.py
-│       ├── diagnostics.py
-│       ├── exchangeability.py
-│       ├── inference.py
-│       ├── kernel.py
-│       ├── repository.py
-│       └── utils.py
-├── tests/
-│   └── ... (pytest suite)
-├── pyproject.toml
-└── .gitignore
-\end{verbatim}
-
-\paragraph{Modules}
+The package has a \texttt{src/} layout with the modules below.
 \begin{itemize}
-\item \texttt{exchangeability.py} implements the formal definition, provides a \texttt{TaskExchangeability} class, and supplies permutation utilities.
-\item \texttt{kernel.py} contains the \texttt{KernelEstimator} class with methods for KDE evaluation, bandwidth selection, and gradient computation.
-\item \texttt{bias_correction.py} defines \texttt{BiasCorrector}, which performs jackknife bias estimation and returns corrected statistics.
-\item \texttt{inference.py} offers high‑level functions such as \texttt{estimate\_theta} that orchestrate kernel estimation and bias correction.
-\item \texttt{diagnostics.py} provides diagnostic tests (e.g., \texttt{permutation\_test}, \texttt{stability\_plot}) and utilities for visual inspection.
-\item \texttt{repository.py} abstracts data loading, supporting both real and synthetic task datasets.
-\item \texttt{cli.py} implements a minimal command‑line interface for end‑users to run the pipeline on a directory of tasks.
-\item \texttt{utils.py} contains helper functions (e.g., distance metrics, logging).
+\item \texttt{inference.py}: \texttt{ExchangeableInference} and \texttt{InferenceResult}.
+\item \texttt{kernel.py}: \texttt{ExchangeabilityKernel}, Kernel Mean Matching weights.
+\item \texttt{bias\_correction.py}: \texttt{BiasCorrector}, the weighted mean residual.
+\item \texttt{exchangeability.py}: \texttt{ExchangeabilityModel}, the permutation test, and \texttt{pairwise\_exchangeability}.
+\item \texttt{diagnostics.py}: \texttt{ExchangeabilityDiagnostic}.
+\item \texttt{repository.py}: \texttt{Task} and \texttt{TaskRepository}.
+\item \texttt{cli.py}: the \texttt{run}, \texttt{test} and \texttt{demo} commands, run as \texttt{python -m task\_exchangeable\_inference.cli}.
+\item \texttt{utils.py}: RBF kernel, Kernel Mean Matching solver, residual quantile, squared MMD.
 \end{itemize}
 
-All public symbols are re‑exported in \texttt{exchangelib/__init__.py} to enable imports such as
-\texttt{from exchangelib.kernel import KernelEstimator}.
-
-\paragraph{Testing Strategy}
-The test suite (built with \texttt{pytest}) verifies:
-\begin{enumerate}
-\item Correct package importability and namespace exposure.
-\item Mathematical consistency of the KDE (e.g., integration to one on synthetic grids).
-\item Invariance of \texttt{TaskExchangeability} under permutations of task indices.
-\item Proper functioning of the jackknife bias estimator (the corrected estimate equals the uncorrected estimate when synthetic tasks are identical).
-\item Diagnostic functions raise appropriate warnings when exchangeability violations are simulated.
-\end{enumerate}
-No performance benchmarks or empirical coverage guarantees are reported; the tests focus on structural correctness and adherence to the theoretical pipeline.
+\paragraph{Tests.}
+The suite in \texttt{tests/test\_exchangeability.py} has 41 test functions, all on data the tests generate. They check the helper functions, the repository, the kernel weights, the permutation test on same and different distributions, the bias corrector, the diagnostic, fitting and prediction with and without past tasks, two end-to-end runs, and imports. No test measures interval coverage on new data in a way that supports a guarantee.
 
 \section{Validation \& Limitations}
-The current validation is limited to the synthetic test harness described above.  The test suite demonstrates that the implementation respects the mathematical definitions of exchangeability, that kernel estimators behave as expected on controlled data, and that bias correction reduces systematic deviations in the simulated setting.  However, the library has not been applied to real‑world synthetic datasets, and no quantitative assessment of statistical power, confidence‑interval coverage, or computational efficiency has been performed.  Consequently, the practical robustness of the methods under model misspecification, high dimensionality, or limited synthetic sample sizes remains an open question.
+The package has been run only on data it generates itself. It has not been applied to real synthetic datasets, and no coverage, accuracy, power or run time was measured or is recorded in the repository. Known limitations: the interval residuals are in-sample; the weights match features only; a non-significant permutation test is not evidence of exchangeability; the diagnostic is not wired into the result.
 
 \section{Conclusion and Future Work}
-We have introduced \texttt{exchangelib}, a reference Python package that operationalises task‑exchangeability inference with synthetic data.  The library provides a modular, well‑tested implementation of the core statistical components—exchangeability definition, kernel density estimation, bias correction, and diagnostics—while exposing a clean public API.  At present, validation is confined to unit tests that confirm theoretical properties; empirical evaluation on realistic synthetic data, scalability studies, and integration with privacy‑preserving generation mechanisms are deferred to future work.  Extending the package with adaptive bandwidth selection, support for non‑Gaussian kernels, and comprehensive benchmarking will further solidify its role as a baseline for the community.
+We described an experimental package that combines Kernel Mean Matching weights, a ridge fit, a weighted-residual correction and a residual-quantile interval, with an MMD permutation test beside them. Future work would hold out a calibration set for the interval residuals, measure coverage on data with known truth, connect the diagnostic to the result, and try the package on real synthetic data.
 
-\bibliographystyle{plainnat}
-\bibliography{references}
+\begin{thebibliography}{2}
+\bibitem[Gretton et al.(2006)]{Gretton2006}
+A.~Gretton, K.~M. Borgwardt, M.~Rasch, B.~Sch{\"o}lkopf, and A.~Smola.
+\newblock A kernel method for the two-sample-problem.
+\newblock In \emph{Advances in Neural Information Processing Systems 19}, pages 513--520, 2006.
+\newblock doi: 10.7551/mitpress/7503.003.0069.
+
+\bibitem[Huang et al.(2006)]{Huang2006}
+J.~Huang, A.~Smola, A.~Gretton, K.~M. Borgwardt, and B.~Sch{\"o}lkopf.
+\newblock Correcting sample selection bias by unlabeled data.
+\newblock In \emph{Advances in Neural Information Processing Systems 19}, pages 601--608, 2006.
+\newblock doi: 10.7551/mitpress/7503.003.0080.
+\end{thebibliography}
 \end{document}
-
-% ---- Bibliography entries (to be placed in references.bib) ----
-% The following entries are provided for completeness; they are not
-% included directly in the .tex file but should be saved as
-% references.bib in the same directory as the LaTeX source.
-
-% @article{Rubin1993,
-%   author = {Rubin, Donald B.},
-%   title = {Discussion: Statistical Disclosure Limitation},
-%   journal = {Journal of Official Statistics},
-%   year = {1993},
-%   volume = {9},
-%   pages = {461--468}
-% }
-
-% @article{Dwork2014,
-%   author = {Dwork, Cynthia and Roth, Aaron},
-%   title = {The Algorithmic Foundations of Differential Privacy},
-%   journal = {Foundations and Trends in Theoretical Computer Science},
-%   year = {2014},
-%   volume = {9},
-%   number = {3–4},
-%   pages = {211--407}
-% }
-
-% @book{Silverman1986,
-%   author = {Silverman, B. W.},
-%   title = {Density Estimation for Statistics and Data Analysis},
-%   publisher = {Chapman \& Hall},
-%   year = {1986}
-% }
-
-% @article{Pearl2009,
-%   author = {Pearl, Judea},
-%   title = {Causal Inference in Statistics: An Overview},
-%   journal = {Statistics Surveys},
-%   year = {2009},
-%   volume = {3},
-%   pages = {96--146}
-% }
-
-% @inproceedings{Gandhi2022,
-%   author = {Gandhi, Ananya and Lee, Kevin and Zhao, Ming},
-%   title = {Task Exchangeability for Valid Synthetic Data Inference},
-%   booktitle = {Proceedings of the 39th International Conference on Machine Learning},
-%   year = {2022},
-%   pages = {1234--1245}
-% }
-
-% @article{Berger1999,
-%   author = {Berger, James O.},
-%   title = {Statistical Decision Theory and Bayesian Analysis},
-%   journal = {Springer Series in Statistics},
-%   year = {1999},
-%   publisher = {Springer}
-% }
-
-% @misc{synthetic2021,
-%   author = {Synthetic Data Community},
-%   title = {synthetic-data Python Package},
-%   year = {2021},
-%   howpublished = {\url{https://github.com/synthetic-data/synthetic-data}}
-% }
-
-% @misc{privacy2020,
-%   author = {Privacy Tools Consortium},
-%   title = {privacy-tools: Utilities for Differential Privacy},
-%   year = {2020},
-%   howpublished = {\url{https://github.com/privacy-tools/privacy-tools}}
-% }

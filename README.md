@@ -32,17 +32,16 @@ A separate test, `ExchangeabilityModel`, asks whether the feature distribution o
 
 ```bash
 pip install git+https://github.com/Automate-Capture/task-exchangeable-inference.git
-pip install scikit-learn scipy pandas
 ```
 
-Python 3.10 or later. The distribution is named `task-exchangeable-inference`; the Python package you import is **`task_exchangeable_inference`**. The second line is needed because `pyproject.toml` declares only `numpy`, while the code also imports `scikit-learn` and `scipy`, and the CSV commands of the command-line tool import `pandas`.
+Python 3.10 or later. The distribution is named `task-exchangeable-inference`; the Python package you import is **`task_exchangeable_inference`**. Dependencies are `numpy`, `scipy`, `scikit-learn` and `pandas`.
 
 To work on it locally:
 
 ```bash
 git clone https://github.com/Automate-Capture/task-exchangeable-inference.git
 cd task-exchangeable-inference
-pip install -e ".[dev]" scikit-learn scipy pandas
+pip install -e ".[dev]"
 pytest -q
 ```
 

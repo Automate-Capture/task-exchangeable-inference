@@ -1,4 +1,4 @@
-"""Martingale-based bias correction for synthetic estimators."""
+"""Weighted-residual bias correction for estimators fitted on re-weighted data."""
 
 from __future__ import annotations
 
@@ -12,10 +12,9 @@ from task_exchangeable_inference.utils import martingale_residuals
 class BiasCorrector:
     """Correct estimation bias when using synthetic or re-weighted data.
 
-    Implements a martingale-based correction that adjusts a base estimator's
-    predictions using importance-weighted residuals from historic data. The
-    correction accounts for distribution shift between the synthetic
-    generation process and the true data-generating mechanism.
+    Adjusts a base estimator's predictions by the mean of importance-weighted
+    residuals on historic data. The weights come from feature matching only,
+    so the correction does not account for a change in how y depends on X.
 
     The corrected estimate is:
         theta_corrected = theta_raw - (1/n) sum_i w_i * (y_i - f(x_i))

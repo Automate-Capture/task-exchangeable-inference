@@ -1,4 +1,4 @@
-"""Formal exchangeability model with de Finetti representation."""
+"""Permutation test of whether a new task's features differ from past tasks'."""
 
 from __future__ import annotations
 
@@ -22,14 +22,13 @@ class ExchangeabilityResult:
 
 
 class ExchangeabilityModel:
-    """Formal exchangeability test based on de Finetti's theorem.
+    """Two-sample test of whether a target task's features differ from those
+    of historic tasks.
 
-    Under de Finetti's representation, an exchangeable sequence of tasks
-    is conditionally i.i.d. given a latent mixing measure. This class
-    tests whether a target task is exchangeable with a set of historic
-    tasks by computing the Maximum Mean Discrepancy (MMD) between the
-    target and historic distributions, with significance assessed via
-    a permutation test.
+    Computes the Maximum Mean Discrepancy (MMD) between the target and
+    historic features, with significance assessed via a permutation test.
+    A non-significant result means no difference was detected; it does not
+    establish exchangeability.
 
     Parameters
     ----------

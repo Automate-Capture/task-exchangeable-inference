@@ -1,12 +1,12 @@
 # Installation
 
-Install the latest version directly from GitHub:
+Install from GitHub:
 
 ```bash
 pip install git+https://github.com/Automate-Capture/task-exchangeable-inference.git
 ```
 
-Requires Python ≥ 3.10.
+Requires Python 3.10 or later. The distribution is named `task-exchangeable-inference`; the package you import is `task_exchangeable_inference`. Dependencies are `numpy`, `scipy`, `scikit-learn` and `pandas`.
 
 ### Development install
 
@@ -17,4 +17,4 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-> Not published to PyPI — install from source as shown above.
+> Not published to PyPI; install from source as shown above.

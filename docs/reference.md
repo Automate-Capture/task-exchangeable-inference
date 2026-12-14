@@ -1,24 +1,19 @@
 # API Reference
 
-`Task Exchange` is imported as `task_exchangeable_inference`. The public API:
-
-```python
-import task_exchangeable_inference
-```
+The package is imported as `task_exchangeable_inference`. The top-level names are `ExchangeabilityKernel`, `ExchangeabilityModel`, `ExchangeableInference` and `TaskRepository`; `Task`, `BiasCorrector` and `ExchangeabilityDiagnostic` are imported from their modules.
 
 ### `ExchangeabilityKernel`
 
-Key methods: `fit()`, `pairwise_matrix()`, `score()`, `task_weights()`
+Kernel Mean Matching weights for past samples. Methods: `fit()`, `pairwise_matrix()`, `score()`, `task_weights()`.
 
 ### `ExchangeabilityModel`
 
-Key methods: `is_exchangeable()`, `pairwise_exchangeability()`
+A permutation test on the feature distributions. Methods: `is_exchangeable()`, `pairwise_exchangeability()`. `is_exchangeable` returns `True` when no significant difference is found.
 
 ### `ExchangeableInference`
 
-Key methods: `fit()`, `predict_interval()`
+Methods: `fit(synthetic_X, synthetic_y, historic_tasks=None)`, `predict_interval(X_new, confidence=0.95)`.
 
 ### `TaskRepository`
 
-Key methods: `add_task()`, `get_tasks()`, `pool_features()`, `pool_targets()`, `sample_historic()`
-
+Methods: `add_task()`, `get_tasks()`, `pool_features()`, `pool_targets()`, `sample_historic()`.

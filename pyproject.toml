@@ -12,7 +12,7 @@ requires-python = ">=3.10"
 authors = [
     { name = "Andrew Young", email = "research@automate-capture.com" },
 ]
-keywords = ["synthetic-data", "task-exchangeability", "statistical-inference", "bayesian", "python-package"]
+keywords = ["synthetic-data", "task-exchangeability", "statistical-inference", "conformal-prediction", "python-package"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -25,6 +25,9 @@ classifiers = [
 ]
 dependencies = [
     "numpy>=1.24",
+    "scipy",
+    "scikit-learn",
+    "pandas",
 ]
 
 [project.optional-dependencies]

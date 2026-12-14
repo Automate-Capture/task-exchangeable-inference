@@ -31,9 +31,10 @@ class ExchangeableInference:
     """Calibrated inference engine combining synthetic and historic data.
 
     Uses kernel mean matching to re-weight historic tasks, applies
-    martingale bias correction, and produces conformal prediction
-    intervals with finite-sample coverage guarantees under
-    exchangeability.
+    subtracts a weighted mean residual as a bias correction, and returns
+    intervals of the prediction plus or minus a quantile of absolute
+    residuals. The residuals are measured on the training data, with no
+    held-out calibration set, so no coverage guarantee is established.
 
     Parameters
     ----------
@@ -134,7 +135,7 @@ class ExchangeableInference:
         X_new: Optional[np.ndarray] = None,
         confidence: float = 0.95,
     ) -> InferenceResult:
-        """Produce calibrated conformal prediction intervals.
+        """Produce prediction intervals from a quantile of training residuals.
 
         Parameters
         ----------
